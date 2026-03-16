@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NutriScan - AI Calorie Tracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        /* Root variables from index.html for potential use, though nutriscan_ui styles are dominant */
+        :root {
+            --primary-gradient: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            --text-gradient: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1);
+            --dark-bg-1: #0a0a0a;
+            --dark-bg-2: #1a1a1a;
+            --glass-light: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-color-light: #ffffff;
+            --text-color-faded: rgba(255, 255, 255, 0.7);
+            --shadow-strong: 0 10px 40px rgba(0, 0, 0, 0.4);
+            --shadow-medium: 0 8px 32px rgba(0, 0, 0, 0.3);
+            --shadow-light: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Century Gothic', 'Inter', sans-serif; /* Updated font */
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); /* From nutriscan_ui */
+            color: #ffffff;
+            min-height: 100vh;
+            padding: 20px; /* From nutriscan_ui */
+            overflow-x: hidden; /* From index.html */
+        }
+
+        /* Custom Scrollbar from index.html */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--dark-bg-2);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary-gradient);
+            border-radius: 10px;
+        }
+
+        /* Three.js Background from index.html */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative; /* From index.html */
+            z-index: 10; /* From index.html */
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 3rem 0; /* Combined from index.html */
+            overflow: hidden; /* From index.html */
+        }
+
+        .header h1 {
+            font-size: 3rem; /* From nutriscan_ui */
+            font-weight: 700; /* Ensured bold */
+            color: #4ade80; /* From nutriscan_ui */
+            margin-bottom: 10px; /* From nutriscan_ui */
+            text-shadow: 0 0 10px rgba(255,255,255,0.2); /* From index.html */
+            animation: fadeInUp 1s ease-out 0.2s both; /* From index.html */
+        }
+
+        .header p {
+            font-size: 1.1rem; /* From nutriscan_ui */
+            color: #94a3b8; /* From nutriscan_ui */
+            font-weight: 300; /* From nutriscan_ui */
+            opacity: 0.9; /* From index.html */
+            animation: fadeInUp 1s ease-out 0.5s both; /* From index.html */
+        }
+
+        @keyframes fadeInUp { /* From index.html */
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* New layout classes for rows */
+        .top-row-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .middle-row-content {
+            display: flex; /* Changed to flex */
+            gap: 30px;
+            margin-bottom: 30px;
+            align-items: flex-start; /* Align items to the top */
+        }
+
+        .ai-coach, .detailed-breakdown {
+            flex: 1; /* Allow both to grow and shrink */
+        }
+        
+        /* General styling for the "boxes" */
+        .upload-section, .summary-section, .detailed-breakdown, .ai-coach {
+            background: rgba(30, 30, 46, 0.8);
+            border-radius: 20px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(74, 222, 128, 0.2); /* Unified border style */
+        }
+
+        /* Adjustments for specific boxes */
+        .upload-section {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between; /* Pushes buttons to bottom */
+            /* Removed specific border, using general box border */
+            transition: all 0.3s ease;
+            animation: fadeInUp 1s ease-out 0.8s both;
+        }
+
+        .upload-section:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(74, 222, 128, 0.1);
+        }
+
+        .upload-area {
+            text-align: center;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            border-radius: 15px;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.01);
+            border: 2px dashed #4ade80; /* Specific dashed border for upload area */
+            margin-bottom: 20px; /* Space between upload area and buttons */
+            flex-grow: 1; /* Allow upload area to take available space */
+        }
+
+        .upload-area:hover {
+            border-color: #4ecdc4;
+            background: rgba(78, 205, 196, 0.05);
+            transform: scale(1.01);
+        }
+
+        .upload-area.dragover {
+            border-color: #ff6b6b;
+            background: rgba(255, 107, 107, 0.1);
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            color: #4ade80;
+            margin-bottom: 20px;
+            animation: bounce 2s infinite ease-in-out;
+            text-shadow: 0 0 20px rgba(78, 205, 196, 0.5);
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .upload-text {
+            font-size: 1.2rem;
+            color: #94a3b8;
+            margin-bottom: 10px;
+            font-weight: 600; /* Made bolder */
+        }
+
+        .upload-subtext {
+            font-size: 0.9rem;
+            color: #64748b;
+        }
+
+        .preview-image {
+            width: 100%;
+            max-height: 250px; /* Max height for image */
+            height: auto; /* Allow height to adjust */
+            object-fit: contain; /* Ensure entire image is visible */
+            border-radius: 10px;
+            margin-bottom: 15px;
+            display: block; /* Ensures proper spacing and centering */
+        }
+
+        .analysis-status {
+            text-align: center;
+            padding: 20px;
+            background: rgba(74, 222, 128, 0.1);
+            border-radius: 10px;
+            margin-top: 20px; /* Space from upload area if visible */
+        }
+
+        .analysis-status h3 {
+            font-weight: 700; /* Ensured bolder */
+            color: #4ade80;
+            margin-bottom: 10px;
+        }
+
+        .detected-items {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            line-height: 1.5;
+        }
+
+        .summary-section {
+            /* Styles already defined in general box style */
+            text-align: center; /* Center the title */
+        }
+
+        .summary-title {
+            font-size: 1.5rem;
+            color: #ffffff;
+            margin-bottom: 25px;
+            text-align: center;
+            font-weight: 700; /* Ensured bolder */
+        }
+
+        .macro-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .macro-item:last-child {
+            border-bottom: none;
+        }
+
+        .macro-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1rem;
+            color: #94a3b8;
+        }
+
+        .macro-icon {
+            font-size: 1.2rem;
+        }
+
+        .macro-value {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .calories { color: #4ade80; }
+        .carbs { color: #4ade80; }
+        .protein { color: #f97316; }
+        .fat { color: #ef4444; }
+
+        
+
+        .breakdown-title {
+            font-size: 1.5rem;
+            color: #ffffff;
+            margin-bottom: 25px;
+            font-weight: 700; /* Ensured bolder */
+        }
+
+        .food-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-left: 4px solid #4ade80;
+        }
+
+        .food-name {
+            font-size: 1.2rem;
+            color: #4ade80;
+            margin-bottom: 10px;
+            font-weight: 600; /* Ensured bolder */
+        }
+
+        .food-details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .food-detail {
+            text-align: center;
+        }
+
+        .food-detail-label {
+            font-size: 0.8rem;
+            color: #64748b;
+            margin-bottom: 5px;
+        }
+
+        .food-detail-value {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+       
+
+        .coach-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.3rem;
+            color: #4ade80;
+            margin-bottom: 20px;
+            font-weight: 700; /* Ensured bolder */
+        }
+
+        .coach-advice {
+            color: #94a3b8;
+            line-height: 1.6;
+            font-size: 0.95rem;
+            padding-right: 10px; /* Space for scrollbar (keep if needed for general text flow, but not for scroll effect) */
+        }
+
+        .coach-advice h4 {
+            color: #ffffff;
+            margin: 15px 0 8px 0;
+        }
+        
+        .coach-advice ul { /* Styling for ul within coach-advice */
+            list-style: none; /* Remove default bullet */
+            padding-left: 0;
+        }
+
+        .coach-advice li { /* Styling for li within coach-advice */
+            position: relative;
+            padding-left: 1.5em; /* Space for custom bullet */
+            margin-bottom: 0.5em;
+        }
+
+        .coach-advice li::before { /* Custom bullet point */
+            content: "•";
+            color: #4ade80; /* Bullet color */
+            font-weight: bold;
+            display: inline-block;
+            width: 1em; /* Space for bullet */
+            margin-left: -1.5em; /* Negative margin to pull bullet left */
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: auto; /* Push buttons to the bottom of the flex container */
+        }
+
+        .analyze-btn, .clear-btn, .delete-all-btn {
+            background: linear-gradient(135deg, #4ade80 0%, #22c55e 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            max-width: 300px;
+            margin-left: auto;
+            margin-right: auto;
+            display: block; /* Ensure block display for margin auto */
+        }
+
+        .clear-btn {
+            background: linear-gradient(135deg, #ff6b6b 0%, #e74c3c 100%);
+            margin-top: 10px;
+        }
+
+        .analyze-btn:hover, .clear-btn:hover, .delete-all-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(74, 222, 128, 0.3);
+        }
+
+        .clear-btn:hover, .delete-all-btn:hover {
+            box-shadow: 0 10px 25px rgba(255, 107, 107, 0.3);
+        }
+        
+        .delete-all-btn {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            margin-top: 20px; /* Space from history list */
+        }
+
+        .analyze-btn:disabled {
+            background: #374151;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid rgba(74, 222, 128, 0.3);
+            border-top: 3px solid #4ade80;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Meal History Section */
+        .meal-history-section {
+            background: rgba(30, 30, 46, 0.8);
+            border-radius: 20px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(74, 222, 128, 0.2); /* Unified border style */
+            margin-bottom: 30px;
+        }
+
+        .meal-history-title {
+            font-size: 1.5rem;
+            color: #ffffff;
+            margin-bottom: 25px;
+            text-align: center;
+            font-weight: 700; /* Ensured bolder */
+        }
+
+        .meal-history-list {
+            max-height: 300px; /* Limit height for scrollability */
+            overflow-y: auto;
+            padding-right: 10px; /* Space for scrollbar */
+        }
+
+        .history-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 3px solid #4ecdc4;
+            transition: background 0.2s ease;
+            cursor: pointer; /* Indicate clickable */
+            position: relative; /* For delete button positioning */
+        }
+
+        .history-item:hover {
+            background: rgba(255, 255, 255, 0.07);
+        }
+
+        .history-details {
+            flex-grow: 1;
+        }
+
+        .history-date {
+            font-size: 0.8rem;
+            color: #64748b;
+            margin-bottom: 5px;
+        }
+
+        .history-detected-items {
+            font-size: 1rem;
+            color: #ffffff;
+            font-weight: 500;
+        }
+
+        .history-calories {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #4ade80;
+            margin-left: 15px;
+        }
+
+        .delete-item-btn {
+            background: none;
+            border: none;
+            color: #ef4444;
+            font-size: 1.2rem;
+            cursor: pointer;
+            margin-left: 10px;
+            transition: transform 0.2s ease;
+            padding: 5px;
+            border-radius: 50%;
+        }
+
+        .delete-item-btn:hover {
+            transform: scale(1.2);
+            background-color: rgba(239, 68, 68, 0.2);
+        }
+
+        /* Responsive design from both files, combined and prioritized */
+        @media (max-width: 992px) {
+            .header h1 {
+                font-size: 2.5rem;
+            }
+            .header p {
+                font-size: 1rem;
+            }
+            .upload-section {
+                padding: 2rem;
+            }
+            .upload-area {
+                padding: 2rem;
+            }
+            .upload-icon {
+                font-size: 3rem;
+            }
+            .upload-text h3 {
+                font-size: 1.5rem;
+            }
+            .upload-text p {
+                font-size: 0.9rem;
+            }
+            .analyze-btn, .clear-btn, .delete-all-btn {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+            }
+            .summary-section, .detailed-breakdown, .ai-coach, .meal-history-section {
+                padding: 2rem;
+            }
+            .food-image {
+                height: 250px;
+            }
+            .nutrition-grid {
+                gap: 1.5rem;
+            }
+            .nutrition-card {
+                padding: 1.5rem;
+            }
+            .card-title {
+                font-size: 1.4rem;
+            }
+            .card-value {
+                font-size: 2.5rem;
+            }
+            .nutrition-details h3 {
+                font-size: 1.4rem;
+            }
+            .coach-title {
+                font-size: 1.2rem;
+            }
+            .coach-advice {
+                font-size: 0.9rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .top-row-content, .middle-row-content {
+                flex-direction: column; /* Stack columns on smaller screens */
+            }
+            
+            .food-details {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            .analyze-btn, .clear-btn, .delete-all-btn {
+                width: 100%;
+                max-width: none;
+            }
+            .upload-section .button-group {
+                margin-top: 20px; /* Add some space if buttons are stacked */
+            }
+        }
+
+        /* Modal for confirmation */
+        .modal {
+            display: none; /* Hidden by default */
+            position: fixed; /* Stay in place */
+            z-index: 100; /* Sit on top */
+            left: 0;
+            top: 0;
+            width: 100%; /* Full width */
+            height: 100%; /* Full height */
+            overflow: auto; /* Enable scroll if needed */
+            background-color: rgba(0,0,0,0.7); /* Black w/ opacity */
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: rgba(30, 30, 46, 0.95);
+            margin: auto;
+            padding: 30px;
+            border-radius: 20px;
+            border: 2px solid rgba(74, 222, 128, 0.2);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: var(--shadow-strong);
+            transform: scale(0.95);
+            animation: modalPop 0.3s forwards ease-out;
+        }
+
+        @keyframes modalPop {
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal-content h3 {
+            color: #ffffff;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+
+        .modal-content p {
+            color: #94a3b8;
+            margin-bottom: 30px;
+            font-size: 1rem;
+        }
+
+        .modal-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .modal-btn {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 20px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .modal-btn.confirm {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+
+        .modal-btn.cancel {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+
+        .modal-btn.confirm:hover {
+            box-shadow: 0 8px 20px rgba(239, 68, 68, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .modal-btn.cancel:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+
+    <div class="container">
+        <div class="header">
+            <h1>🍎 NutriScan</h1>
+            <p>AI-Powered Calorie Tracker - Simply snap, scan, and discover your food's nutrition!</p>
+        </div>
+
+        <div class="top-row-content">
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📷</div>
+                    <div class="upload-text">Click to upload food image</div>
+                    <div class="upload-subtext">or drag and drop your photo here</div>
+                    <input type="file" id="fileInput" class="file-input" accept="image/*">
+                </div>
+                
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>Analyzing your food...</p>
+                </div>
+
+                <div class="analysis-status" id="analysisStatus" style="display: none;">
+                    <h3>Analysis Complete!</h3>
+                    <div class="detected-items" id="detectedItems"></div>
+                </div>
+
+                <div class="button-group">
+                    <button class="analyze-btn" id="analyzeBtn" disabled>
+                        Analyze Image
+                    </button>
+                    <button class="clear-btn" id="takeAnotherBtn" style="display: none;">
+                        Take Another Image
+                    </button>
+                </div>
+            </div>
+
+            <div class="summary-section">
+                <div class="summary-title">Meal Summary</div>
+                <div class="macro-item">
+                    <div class="macro-label">
+                        <span class="macro-icon">🔥</span>
+                        Total Calories
+                    </div>
+                    <div class="macro-value calories" id="totalCalories">0 kcal</div>
+                </div>
+                <div class="macro-item">
+                    <div class="macro-label">
+                        <span class="macro-icon">🌾</span>
+                        Total Carbs
+                    </div>
+                    <div class="macro-value carbs" id="totalCarbs">0 g</div>
+                </div>
+                <div class="macro-item">
+                    <div class="macro-label">
+                        <span class="macro-icon">🥩</span>
+                        Total Protein
+                    </div>
+                    <div class="macro-value protein" id="totalProtein">0 g</div>
+                </div>
+                <div class="macro-item">
+                    <div class="macro-label">
+                        <span class="macro-icon">🥑</span>
+                        Total Fat
+                    </div>
+                    <div class="macro-value fat" id="totalFat">0 g</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="middle-row-content">
+            <div class="ai-coach">
+                <div class="coach-title">
+                    <span>🤖</span>
+                    AI Health Coach
+                </div>
+                <div class="coach-advice" id="coachAdvice">
+                    Upload a food image to get personalized nutrition advice and recommendations from our AI health coach.
+                </div>
+            </div>
+            
+            <div class="detailed-breakdown">
+                <div class="breakdown-title">Detailed Breakdown</div>
+                <div id="foodBreakdown">
+                    <p style="color: #64748b; text-align: center; padding: 40px;">Upload and analyze an image to see detailed nutrition breakdown</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="meal-history-section">
+            <div class="meal-history-title">Meal History</div>
+            <div class="meal-history-list" id="mealHistoryList">
+                <p style="color: #64748b; text-align: center; padding: 20px;">No meals analyzed yet. Your history will appear here.</p>
+            </div>
+            <button class="delete-all-btn" id="clearHistoryBtn" style="display: none;">
+                Clear All History
+            </button>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmationModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <h3 id="modalTitle">Confirm Deletion</h3>
+            <p id="modalMessage">Are you sure you want to delete this meal entry?</p>
+            <div class="modal-buttons">
+                <button class="modal-btn confirm" id="modalConfirmBtn">Delete</button>
+                <button class="modal-btn cancel" id="modalCancelBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Three.js Background Animation (Copied from Rahul De Portfolio)
+        let scene, camera, renderer, particles, particleMaterial;
+
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
+            camera.position.z = 5;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            container.appendChild(renderer.domElement);
+
+            // Particles
+            const particleCount = 1000;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+
+            const color1 = new THREE.Color(0xff6b6b); // Reddish
+            const color2 = new THREE.Color(0x4ecdc4); // Teal
+
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = (Math.random() * 2 - 1) * 10;
+                positions[i * 3 + 1] = (Math.random() * 2 - 1) * 10;
+                positions[i * 3 + 2] = (Math.random() * 2 - 1) * 10;
+
+                const mixedColor = new THREE.Color().lerpColors(color1, color2, Math.random());
+                colors[i * 3] = mixedColor.r;
+                colors[i * 3 + 1] = mixedColor.g;
+                colors[i * 3 + 2] = mixedColor.b;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            particleMaterial = new THREE.PointsMaterial({
+                size: 0.05,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.7,
+                blending: THREE.AdditiveBlending
+            });
+
+            particles = new THREE.Points(geometry, particleMaterial);
+            scene.add(particles);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0x404040);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            directionalLight.position.set(1, 1, 1).normalize();
+            scene.add(directionalLight);
+
+            window.addEventListener('resize', onWindowResize, false);
+            animateThreeJS();
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+
+        function animateThreeJS() {
+            requestAnimationFrame(animateThreeJS);
+
+            particles.rotation.x += 0.0005;
+            particles.rotation.y += 0.0008;
+
+            renderer.render(scene, camera);
+        }
+
+        initThreeJS();
+
+        // Main application logic
+        let currentImage = null;
+        // IMPORTANT: Replace with your actual API Keys
+        const IMAGEBB_API_KEY = 'YOUR_IMAGEBB_API_KEY_HERE'; 
+        const GROQ_API_KEY = 'YOUR_GROQ_API_KEY_HERE'; 
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const takeAnotherBtn = document.getElementById('takeAnotherBtn'); 
+        const loading = document.getElementById('loading');
+        const analysisStatus = document.getElementById('analysisStatus');
+        const detectedItems = document.getElementById('detectedItems');
+        const totalCalories = document.getElementById('totalCalories');
+        const totalCarbs = document.getElementById('totalCarbs');
+        const totalProtein = document.getElementById('totalProtein');
+        const totalFat = document.getElementById('totalFat');
+        const foodBreakdown = document.getElementById('foodBreakdown');
+        const coachAdvice = document.getElementById('coachAdvice');
+        const mealHistoryList = document.getElementById('mealHistoryList'); 
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn'); // New button
+        const confirmationModal = document.getElementById('confirmationModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalMessage = document.getElementById('modalMessage');
+        const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+        const modalCancelBtn = document.getElementById('modalCancelBtn');
+
+        let confirmCallback = null; // To store the function to call on confirmation
+
+        // Event Listeners
+        uploadArea.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', handleFileUpload);
+        analyzeBtn.addEventListener('click', analyzeImage);
+        takeAnotherBtn.addEventListener('click', resetUI); 
+        clearHistoryBtn.addEventListener('click', () => showConfirmationModal('Clear All History', 'Are you sure you want to delete all meal history?', clearAllHistory)); // New event listener
+
+        // Modal event listeners
+        modalConfirmBtn.addEventListener('click', () => {
+            if (confirmCallback) {
+                confirmCallback();
+            }
+            hideConfirmationModal();
+        });
+
+        modalCancelBtn.addEventListener('click', () => {
+            hideConfirmationModal();
+        });
+
+        // Drag and Drop functionality
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].type.startsWith('image/')) {
+                handleFile(files[0]);
+            }
+        });
+
+        // Initialize history on load
+        document.addEventListener('DOMContentLoaded', loadMealHistory);
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        function handleFile(file) {
+            currentImage = file;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                uploadArea.innerHTML = `
+                    <img src="${e.target.result}" alt="Food preview" class="preview-image">
+                    <div class="upload-text">Image uploaded successfully!</div>
+                    <div class="upload-subtext">Click "Analyze Image" to get nutrition information</div>
+                `;
+                analyzeBtn.disabled = false;
+                takeAnotherBtn.style.display = 'none'; 
+                analysisStatus.style.display = 'none'; 
+                resetNutritionDisplay(); 
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function analyzeImage() {
+            if (!currentImage) return;
+
+            analyzeBtn.disabled = true;
+            takeAnotherBtn.style.display = 'none'; 
+            loading.classList.add('active');
+            analysisStatus.style.display = 'none';
+            foodBreakdown.innerHTML = '<p style="color: #64748b; text-align: center; padding: 40px;">Analyzing...</p>';
+            coachAdvice.innerHTML = 'Analyzing your food to provide personalized advice...';
+
+            try {
+                // 1. Upload image to ImageBB
+                const formData = new FormData();
+                formData.append('image', currentImage);
+
+                const uploadResponse = await fetch(`https://api.imgbb.com/1/upload?key=${IMAGEBB_API_KEY}`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!uploadResponse.ok) {
+                    const errorBody = await uploadResponse.json();
+                    throw new Error(`ImageBB upload error: ${uploadResponse.status} - ${errorBody.error.message || 'Unknown error'}`);
+                }
+
+                const uploadData = await uploadResponse.json();
+                const imageUrl = uploadData.data.url;
+
+                // 2. Call Groq API with the image URL
+                const result = await callGroqAPI(imageUrl);
+                updateNutritionDisplay(result);
+                saveMealToHistory(result, imageUrl); // Pass imageUrl to save to history
+                
+                loading.classList.remove('active');
+                analysisStatus.style.display = 'block';
+                analyzeBtn.style.display = 'none'; 
+                takeAnotherBtn.style.display = 'block'; 
+                
+            } catch (error) {
+                console.error('Error analyzing image:', error);
+                loading.classList.remove('active');
+                // Use custom modal for error messages instead of alert
+                showConfirmationModal('Error', 'Failed to analyze image: ' + error.message, null, true); 
+                analyzeBtn.disabled = false;
+                analyzeBtn.style.display = 'block'; 
+                takeAnotherBtn.style.display = 'none'; 
+                foodBreakdown.innerHTML = '<p style="color: #ef4444; text-align: center; padding: 40px;">Failed to analyze image. Please try again.</p>';
+                coachAdvice.innerHTML = 'Failed to get advice. Please try again.';
+            }
+        }
+
+        async function callGroqAPI(imageUrl) {
+            const prompt = `Give calories of each item in this image in this below JSON format only. For health advice give it as a string under the key healthAdvice. Ensure all numbers are actual numbers (not strings) and provide realistic values. If a value is unknown, use 0. Focus on balanced eating, portion control, and healthy alternatives relevant to the detected foods. Max 200 words.
+            {
+                "items": [
+                    {
+                        "item_name": "name of item",
+                        "total_calories": number,
+                        "total_protein": number,
+                        "total_carbs": number,
+                        "total_fats": number
+                    }
+                ],
+                "healthAdvice": "Detailed health advice and recommendations based on the detected food, formatted as a single string with paragraphs and bullet points (using - for bullets) for readability."
+            }`;
+
+
+            const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${GROQ_API_KEY}`
+                },
+                body: JSON.stringify({
+                    messages: [
+                        {
+                            role: "user",
+                            content: [
+                                {
+                                    type: "text",
+                                    text: prompt
+                                },
+                                {
+                                    type: "image_url",
+                                    image_url: {
+                                        url: imageUrl
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                    model: "meta-llama/llama-4-scout-17b-16e-instruct", /* Updated model */
+                    temperature: 1,
+                    max_completion_tokens: 1024,
+                    top_p: 1,
+                    stream: false,
+                    response_format: {
+                        type: "json_object"
+                    }
+                })
+            });
+
+            if (!response.ok) {
+                const errorBody = await response.json();
+                throw new Error(`Groq API error: ${response.status} - ${errorBody.error.message || 'Unknown error'}`);
+            }
+
+            const data = await response.json();
+            const contentString = data.choices[0].message.content;
+            
+            return JSON.parse(contentString);
+
+        }
+
+        function updateNutritionDisplay(data) {
+            let totalCal = 0;
+            let totalCarb = 0;
+            let totalProt = 0;
+            let totalFt = 0;
+            let detectedItemsList = [];
+
+            const foodItems = data.items || []; 
+
+            foodItems.forEach(item => {
+                totalCal += item.total_calories || 0;
+                totalCarb += item.total_carbs || 0;
+                totalProt += item.total_protein || 0;
+                totalFt += item.total_fats || 0;
+                if (item.item_name) {
+                    detectedItemsList.push(item.item_name);
+                }
+            });
+
+            // Update detected items
+            detectedItems.textContent = detectedItemsList.length > 0 ? detectedItemsList.join(', ') : 'No items detected.';
+            
+            // Update total nutrition
+            totalCalories.textContent = `${totalCal.toFixed(1)} kcal`;
+            totalCarbs.textContent = `${totalCarb.toFixed(1)} g`;
+            totalProtein.textContent = `${totalProt.toFixed(1)} g`;
+            totalFat.textContent = `${totalFt.toFixed(1)} g`;
+            
+            // Update detailed breakdown
+            const itemsHtml = foodItems.length > 0 ? foodItems.map(item => `
+                <div class="food-item">
+                    <div class="food-name">${item.item_name || 'Unknown'}</div>
+                    <div class="food-details">
+                        <div class="food-detail">
+                            <div class="food-detail-label">Calories</div>
+                            <div class="food-detail-value">${(item.total_calories || 0).toFixed(1)}</div>
+                        </div>
+                        <div class="food-detail">
+                            <div class="food-detail-label">Carbs</div>
+                            <div class="food-detail-value">${(item.total_carbs || 0).toFixed(1)}g</div>
+                        </div>
+                        <div class="food-detail">
+                            <div class="food-detail-label">Protein</div>
+                            <div class="food-detail-value">${(item.total_protein || 0).toFixed(1)}g</div>
+                        </div>
+                        <div class="food-detail">
+                            <div class="food-detail-label">Fat</div>
+                            <div class="food-detail-value">${(item.total_fats || 0).toFixed(1)}g</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('') : '<p style="color: #64748b; text-align: center; padding: 40px;">No detailed nutrition data available for individual items.</p>';
+            foodBreakdown.innerHTML = itemsHtml;
+            
+            // Update AI coach advice
+            if (data.healthAdvice) {
+                let formattedAdvice = data.healthAdvice.split('\n').map(line => {
+                    if (line.trim().startsWith('- ')) {
+                        return `<li>${line.trim().substring(2)}</li>`;
+                    }
+                    if (line.trim() === '') {
+                        return '';
+                    }
+                    return `<p>${line.trim()}</p>`;
+                }).filter(Boolean).join('');
+
+                if (formattedAdvice.includes('<li>')) {
+                    formattedAdvice = `<ul>${formattedAdvice}</ul>`;
+                }
+                coachAdvice.innerHTML = formattedAdvice;
+            } else {
+                coachAdvice.innerHTML = 'No specific health advice available for these items.';
+            }
+        }
+
+        function resetUI() {
+            currentImage = null;
+            fileInput.value = ''; // Clear the file input
+            uploadArea.innerHTML = `
+                <div class="upload-icon">📷</div>
+                <div class="upload-text">Click to upload food image</div>
+                <div class="upload-subtext">or drag and drop your photo here</div>
+            `;
+            analyzeBtn.disabled = true;
+            analyzeBtn.style.display = 'block'; 
+            takeAnotherBtn.style.display = 'none'; 
+            loading.classList.remove('active');
+            analysisStatus.style.display = 'none';
+            resetNutritionDisplay();
+        }
+
+        function resetNutritionDisplay() {
+            totalCalories.textContent = '0 kcal';
+            totalCarbs.textContent = '0 g';
+            totalProtein.textContent = '0 g';
+            totalFat.textContent = '0 g';
+            detectedItems.textContent = '';
+            foodBreakdown.innerHTML = '<p style="color: #64748b; text-align: center; padding: 40px;">Upload and analyze an image to see detailed nutrition breakdown</p>';
+            coachAdvice.innerHTML = 'Upload a food image to get personalized nutrition advice and recommendations from our AI health coach.';
+        }
+
+        function saveMealToHistory(analysisData, imageUrl) {
+            let history = JSON.parse(localStorage.getItem('mealHistory')) || [];
+            
+            let totalCaloriesFromItems = 0;
+            let detectedItemsText = '';
+
+            if (analysisData.items && analysisData.items.length > 0) {
+                analysisData.items.forEach(item => {
+                    totalCaloriesFromItems += item.total_calories || 0;
+                });
+                detectedItemsText = analysisData.items.map(item => item.item_name).filter(Boolean).join(', ');
+            }
+
+            const newEntry = {
+                date: new Date().toLocaleString(),
+                detectedItems: detectedItemsText || 'Unknown Meal',
+                totalCalories: totalCaloriesFromItems.toFixed(1),
+                analysis: analysisData, // Store the full analysis data
+                imageUrl: imageUrl // Store the image URL for potential re-display (optional, but good for context)
+            };
+            history.unshift(newEntry); 
+            if (history.length > 10) { 
+                history = history.slice(0, 10);
+            }
+            localStorage.setItem('mealHistory', JSON.stringify(history));
+            renderMealHistory();
+        }
+
+        function loadMealHistory() {
+            renderMealHistory();
+        }
+
+        function renderMealHistory() {
+            const history = JSON.parse(localStorage.getItem('mealHistory')) || [];
+            if (history.length === 0) {
+                mealHistoryList.innerHTML = '<p style="color: #64748b; text-align: center; padding: 20px;">No meals analyzed yet. Your history will appear here.</p>';
+                clearHistoryBtn.style.display = 'none'; // Hide button if no history
+                return;
+            }
+
+            mealHistoryList.innerHTML = history.map((item, index) => `
+                <div class="history-item" data-history-index="${index}">
+                    <div class="history-details">
+                        <div class="history-date">${item.date}</div>
+                        <div class="history-detected-items">${item.detectedItems}</div>
+                    </div>
+                    <div class="history-calories">${item.totalCalories} kcal</div>
+                    <button class="delete-item-btn" data-delete-index="${index}">✖</button>
+                </div>
+            `).join('');
+
+            // Add click listeners to history items
+            document.querySelectorAll('.history-item').forEach(itemDiv => {
+                itemDiv.addEventListener('click', (event) => {
+                    // Only trigger display if the delete button was not clicked
+                    if (!event.target.classList.contains('delete-item-btn')) {
+                        const index = event.currentTarget.dataset.historyIndex;
+                        displayHistoricalMeal(parseInt(index));
+                    }
+                });
+            });
+
+            // Add click listeners to delete buttons
+            document.querySelectorAll('.delete-item-btn').forEach(deleteBtn => {
+                deleteBtn.addEventListener('click', (event) => {
+                    event.stopPropagation(); // Prevent the parent history-item's click from firing
+                    const indexToDelete = event.currentTarget.dataset.deleteIndex;
+                    showConfirmationModal('Delete Meal', 'Are you sure you want to delete this meal entry?', () => deleteMealEntry(parseInt(indexToDelete)));
+                });
+            });
+
+            clearHistoryBtn.style.display = 'block'; // Show button if history exists
+        }
+
+        function deleteMealEntry(index) {
+            let history = JSON.parse(localStorage.getItem('mealHistory')) || [];
+            if (index >= 0 && index < history.length) {
+                history.splice(index, 1); // Remove the item at the specified index
+                localStorage.setItem('mealHistory', JSON.stringify(history));
+                renderMealHistory(); // Re-render the history list
+                resetUI(); // Reset the main UI after deletion
+            }
+        }
+
+        function clearAllHistory() {
+            localStorage.removeItem('mealHistory');
+            renderMealHistory(); // Re-render to show empty state
+            resetUI(); // Reset the main UI
+        }
+
+        function displayHistoricalMeal(index) {
+            const history = JSON.parse(localStorage.getItem('mealHistory')) || [];
+            if (index >= 0 && index < history.length) {
+                const historicalEntry = history[index];
+                
+                // Update UI to show the historical analysis
+                resetNutritionDisplay(); // Clear current display
+                updateNutritionDisplay(historicalEntry.analysis); // Populate with historical data
+
+                // Adjust UI visibility
+                loading.classList.remove('active');
+                analysisStatus.style.display = 'block';
+                analyzeBtn.style.display = 'none'; 
+                takeAnotherBtn.style.display = 'block'; 
+
+                // Update the upload area to reflect that a historical meal is being viewed
+                if (historicalEntry.imageUrl) {
+                    uploadArea.innerHTML = `
+                        <img src="${historicalEntry.imageUrl}" alt="Historical Food" class="preview-image">
+                        <div class="upload-text">Viewing historical meal:</div>
+                        <div class="upload-subtext">${historicalEntry.detectedItems} on ${historicalEntry.date}</div>
+                    `;
+                } else {
+                     uploadArea.innerHTML = `
+                        <div class="upload-icon">📷</div>
+                        <div class="upload-text">Viewing Historical Meal</div>
+                        <div class="upload-subtext">${historicalEntry.detectedItems} on ${historicalEntry.date}</div>
+                    `;
+                }
+                analyzeBtn.disabled = true; // No re-analysis for historical view
+            }
+        }
+
+        // Modal functions
+        function showConfirmationModal(title, message, onConfirm, isAlert = false) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            confirmCallback = onConfirm;
+            confirmationModal.style.display = 'flex'; // Show the modal
+            
+            if (isAlert) {
+                modalConfirmBtn.style.display = 'none'; // Hide confirm button for alerts
+                modalCancelBtn.textContent = 'OK'; // Change cancel to OK for alerts
+            } else {
+                modalConfirmBtn.style.display = 'block'; // Show confirm button for confirmations
+                modalCancelBtn.textContent = 'Cancel'; // Change back to Cancel
+            }
+        }
+
+        function hideConfirmationModal() {
+            confirmationModal.style.display = 'none'; // Hide the modal
+            confirmCallback = null; // Clear the callback
+        }
+    </script>
+    <script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "YOUR_FIREBASE_API_KEY",
+    authDomain: "YOUR_PROJECT.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT.firebasestorage.app",
+    messagingSenderId: "YOUR_SENDER_ID",
+    appId: "YOUR_APP_ID",
+    measurementId: "YOUR_MEASUREMENT_ID"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+</script>
+
+</body>
+</html>
